@@ -16,7 +16,8 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	switch r.URL.Path {
-	case "/", "/health", "/healthz":
+	// The existing ALB target group checks /features/ directly on port 8080.
+	case "/", "/health", "/healthz", "/features/":
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

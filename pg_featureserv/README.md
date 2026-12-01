@@ -10,8 +10,11 @@ remain compatible. `/entrypoint.sh` is an executable link to `/pg_featureserv`,
 not a shell script. The server runs as UID/GID 65534, binds to `0.0.0.0`, and
 uses `PGFS_SERVER_HTTPPORT` (default `8080`).
 
-GET/HEAD `/`, `/health`, and `/healthz` return 200. All other paths, including
-the retired feature endpoints, return 410. This does not restore the Cumulus
+GET/HEAD `/`, `/health`, `/healthz`, and `/features/` return 200. The existing
+ALB target group checks `/features/` on port 8080 and requires a direct 200
+response, including the trailing slash. This endpoint returns only `ok`, with
+no feature data. All other paths, including the retired feature endpoints,
+return 410. This does not restore the Cumulus
 API's `/features` proxy or change its health checks. HTTPS is not served here.
 
 Build and run locally with the same overrides as ECS:

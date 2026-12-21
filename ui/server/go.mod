@@ -2,7 +2,7 @@ module server
 
 go 1.26.10
 
-require github.com/labstack/echo/v4 v4.16.1
+require github.com/labstack/echo/v4 v4.16.3
 
 require (
 	github.com/labstack/gommon v0.5.0 // indirect

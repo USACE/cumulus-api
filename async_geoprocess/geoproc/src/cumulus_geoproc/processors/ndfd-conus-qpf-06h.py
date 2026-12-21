@@ -99,8 +99,6 @@ def process(*, src: str, dst: str = None, acquirable: str = None):
                 )
             except (RuntimeError, Exception) as ex:
                 logger.error(f"{type(ex).__name__}: {this}: {ex}")
-            finally:
-                continue
 
     except (RuntimeError, KeyError) as ex:
         logger.error(f"{type(ex).__name__}: {this}: {ex}")

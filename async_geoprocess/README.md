@@ -63,7 +63,7 @@ return [{
 The package, tests, license, and single-processor development tools were imported
 from [USACE/cumulus-geoproc](https://github.com/USACE/cumulus-geoproc) at commit
 [`0a25999b81f69f2922e49b68e323b960fc3f67d3`](https://github.com/USACE/cumulus-geoproc/tree/0a25999b81f69f2922e49b68e323b960fc3f67d3).
-The imported `geoproc/` and `geoproc_develop/` files are unchanged from that commit.
+The initial import preserved both directories byte for byte. Subsequent changes live here.
 The original package license is retained at [geoproc/LICENSE](geoproc/LICENSE).
 Upstream commit history remains available in that repository.
 
@@ -120,6 +120,16 @@ processor test suite. The archive is about 743 MB; allow additional disk space
 for extracted inputs and generated rasters. Update `TEST_DATA_TAG` in
 `docker-compose.tests.yml` when adopting a newer fixture release.
 
-The `Test Geoprocessors` workflow runs these tests for pull requests changing
-`async_geoprocess/`. Production builds use the default `runtime` target and do
-not download test fixtures or install development dependencies.
+The `Test Geoprocessors` workflow runs on pull requests targeting `cwbi-dev`,
+`cwbi-test`, or `cwbi-prod` that change `async_geoprocess/` or the workflow
+itself. It also supports manual runs. Alongside the reference tests, CI checks
+that the production image imports the worker, loads every processor, and
+includes the SNODAS mask. To repeat that check from the repository root, run
+
+```bash
+docker build -t geoprocess-runtime async_geoprocess
+docker run --rm -i --entrypoint python3 geoprocess-runtime - < async_geoprocess/smoke_test.py
+```
+
+Production builds use the default `runtime` target and skip the fixture
+download and development dependencies.

@@ -17,8 +17,6 @@ TEST_PRODUCTS = (
     Path(__file__).parent.joinpath("integration/fixtures/test_products.json").resolve()
 )
 
-OUTPUT_PRODUCTS = []
-
 
 @pytest.fixture(scope="module")
 def products() -> list:
@@ -40,6 +38,8 @@ def products() -> list:
                         for obj in objs:
                             _products.append(obj)
 
+    if not _products:
+        pytest.fail(f"No reference products found in {GEOPROC_TEST_DATA}")
     return _products
 
 

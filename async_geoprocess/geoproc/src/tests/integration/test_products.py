@@ -6,12 +6,13 @@ import hashlib
 from datetime import datetime
 from pathlib import Path
 
+import pytest
 from osgeo import gdal
 
 from cumulus_geoproc.processors import geo_proc
 from cumulus_geoproc.utils import cgdal
 
-from ..conftest import REPO_ROOT, OUTPUT_PRODUCTS
+from ..conftest import REPO_ROOT
 
 gdal.UseExceptions()
 
@@ -58,52 +59,40 @@ def test_find_band_gdalinfo(products):
                 ), f"Band number {band_found} != {band_num} for {_path}"
 
 
-def test_product_returns_output(products, tiff_files):
-    """Test product produces at least one output"""
+@pytest.fixture(scope="module")
+def product_outputs(products, tiff_files):
+    """Convert each reference input once, even when running a single check."""
+    results = []
     for prod in products:
-        _path = REPO_ROOT.joinpath(prod["local_source"]).as_posix()
-        outputs = geo_proc(
-            plugin=prod["plugin"],
-            src=_path,
-            dst=str(tiff_files),
-        )
-        OUTPUT_PRODUCTS.append(outputs)
-        if "products" in prod.keys():
-            num_products = prod["products"]
-            assert (
-                len(outputs) == num_products
-            ), f"{len(outputs)} != {num_products} for {_path}"
+        source = REPO_ROOT / prod["local_source"]
+        outputs = geo_proc(plugin=prod["plugin"], src=str(source), dst=str(tiff_files))
+        results.append((prod, outputs))
+    return results
+
+
+def test_product_count(product_outputs):
+    for source, outputs in product_outputs:
+        if "products" in source:
+            assert len(outputs) == source["products"], source["local_source"]
         else:
-            assert len(outputs) > 0, f"At least one product expected for {_path}"
+            assert outputs, source["local_source"]
 
 
-def test_product_exists():
-    """Make sure the produced product exits"""
-    for prods in OUTPUT_PRODUCTS:
-        for prod in prods:
-            _path = prod["file"]
-            assert Path(_path).exists(), f"Product doesn't exist: {prod}"
+def test_product_exists(product_outputs):
+    for _, outputs in product_outputs:
+        for prod in outputs:
+            assert Path(prod["file"]).is_file(), f"Product missing: {prod}"
 
 
-def test_product_version(products):
-    """Test the version is assign correctly for the type, observed or forcaste"""
-    for i, prod in enumerate(products):
-        versioned = prod["versioned"]
-        prods = OUTPUT_PRODUCTS[i]
-        for prod in prods:
-            if versioned:
-                assert (
-                    prod["version"] is not None
-                ), f"Version is None and needs a date: {prod}"
-            else:
-                assert (
-                    prod["version"] is None
-                ), f"Version has a date and should be None: {prod}"
+def test_product_version(product_outputs):
+    for source, outputs in product_outputs:
+        for prod in outputs:
+            assert (prod["version"] is not None) == source["versioned"], prod
 
 
-def test_product_datetime():
+def test_product_datetime(product_outputs):
     """Test the output products have correct datetime format"""
-    for prods in OUTPUT_PRODUCTS:
+    for _, prods in product_outputs:
         for prod in prods:
             dtstr = prod["datetime"]
             if dtstr:
@@ -111,9 +100,9 @@ def test_product_datetime():
                 assert dtime.isoformat() == dtstr, f"Datetime is not ISO format: {prod}"
 
 
-def test_product_version_datetime():
+def test_product_version_datetime(product_outputs):
     """Test the output products have correct version datetime format"""
-    for prods in OUTPUT_PRODUCTS:
+    for _, prods in product_outputs:
         for prod in prods:
             dtstr = prod["version"]
             if dtstr is not None:
@@ -121,9 +110,9 @@ def test_product_version_datetime():
                 assert dtime.isoformat() == dtstr, f"Datetime is not ISO format: {prod}"
 
 
-def test_product_unique_output():
+def test_product_unique_output(product_outputs):
     """Test the product output does not have duplicate names"""
-    for prods in OUTPUT_PRODUCTS:
+    for _, prods in product_outputs:
         number_outputs = len(prods)
         number_files = len(set(prod["file"] for prod in prods))
         assert (
@@ -131,26 +120,20 @@ def test_product_unique_output():
         ), f"More outputs than number of files: {prods}"
 
 
-def test_cog_valid():
+def test_cog_valid(product_outputs):
     """Test the resulting product is a valid COG"""
-    for prods in OUTPUT_PRODUCTS:
+    for _, prods in product_outputs:
         for prod in prods:
             cog = prod["file"]
             assert cgdal.validate_cog("-q", cog) == 0, f"Product not a COG: {cog}"
 
 
-def test_cog_unique():
+def test_cog_unique(product_outputs):
     """Test the outputs are unique"""
-    for prods in OUTPUT_PRODUCTS:
-        hasher = hashlib.md5()
-        all_dgst = []
+    for _, prods in product_outputs:
+        digests = set()
         for prod in prods:
-            fname = Path(prod["file"])
-            with fname.open("rb") as fptr:
-                data = fptr.read()
-                hasher.update(data)
-                dgst = hasher.hexdigest()
-                all_dgst.append(dgst)
-        assert len(all_dgst) == len(
-            set(all_dgst)
-        ), f"Not all products unique in {prods}"
+            with Path(prod["file"]).open("rb") as fptr:
+                digest = hashlib.file_digest(fptr, "sha256").digest()
+            assert digest not in digests, f"Duplicate raster: {prod['file']}"
+            digests.add(digest)

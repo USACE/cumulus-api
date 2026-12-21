@@ -19,5 +19,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build processor test image
         run: docker compose -f async_geoprocess/docker-compose.tests.yml build geoproc
+      - name: Check installed worker, processors and SNODAS data
+        working-directory: async_geoprocess
+        run: |
+          docker build -t geoprocess-runtime .
+          docker run --rm -i --entrypoint python3 geoprocess-runtime - < smoke_test.py
       - name: Test processors against reference data
         run: docker compose -f async_geoprocess/docker-compose.tests.yml run --rm geoproc
